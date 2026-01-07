@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Firefighter Income Tax Estimator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body { font-family: Arial, sans-serif; margin:0; padding:0; }
+.container { max-width:900px; margin:auto; padding:20px; }
+.section { margin-bottom:30px; }
+label { display:flex; justify-content:space-between; margin:6px 0; }
+input, select { width:200px; }
+.total { font-weight:bold; border-top:1px solid #ccc; padding-top:6px; margin-top:6px; }
+.footer { text-align:center; margin-top:40px; font-size:0.9em; }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1 style="text-align:center">Firefighter Income Tax Estimator</h1>
+<p style="text-align:center">Colorado Edition — 2026 (Projected)</p>
+
+<div class="section">
+<h2>Filing Status</h2>
+<select id="filingStatus">
+  <option value="single">Single</option>
+  <option value="married">Married Filing Jointly</option>
+</select>
+</div>
+
+<div class="section">
+<h2>Dependents</h2>
+<label>Federal Dependents <input type="number" id="fedDependents" value="0"></label>
+<label>Colorado Dependents <input type="number" id="coDependents" value="0"></label>
+</div>
+
+<div class="section">
+<h2>Earnings</h2>
+<label>Base Pay <input type="number" id="basePay" value="0"></label>
+<label>Overtime Pay <input type="number" id="overtimePay" value="0"></label>
+<label>FLSA Pay <input type="number" id="flsaPay" value="0"></label>
+<label>Spouse Income <input type="number" id="spouseIncome" value="0"></label>
+<div class="total">Gross Income: $<span id="grossPay">0.00</span></div>
+</div>
+
+<div class="section">
+<h2>Pre-Tax Deductions</h2>
+<label>401(a) <input type="number" id="ret401a" value="0"></label>
+<label>457(b) <input type="number" id="ret457" value="0"></label>
+<label>FPPA <input type="number" id="fppa" value="0"></label>
+<label>Health <input type="number" id="health" value="0"></label>
+<label>Vision <input type="number" id="vision" value="0"></label>
+<label>Dental <input type="number" id="dental" value="0"></label>
+<label>Life <input type="number" id="life" value="0"></label>
+<label>LTD <input type="number" id="ltd" value="0"></label>
+<label>STD <input type="number" id="std" value="0"></label>
+<div class="total">Pre-Tax Total: $<span id="pretaxTotal">0.00</span></div>
+</div>
+
+<div class="section">
+<h2>Colorado Deductions</h2>
+<label>Uniforms <input type="number" id="uniforms" value="0"></label>
+<label>Laundry <input type="number" id="laundry" value="0"></label>
+<label>Cell Phone <input type="number" id="cell" value="0"></label>
+</div>
+
+<div class="section">
+<h2>Post-Tax Deductions</h2>
+<label>Union Dues <input type="number" id="union" value="0"></label>
+<label>Retirement Loan <input type="number" id="loan" value="0"></label>
+</div>
+
+<div class="section">
+<h2>Taxes</h2>
+<p>Federal Income Tax: $<span id="fedTax">0.00</span></p>
+<p>Colorado Income Tax (4.25%): $<span id="stateTax">0.00</span></p>
+<p>Medicare (1.45%): $<span id="medicare">0.00</span></p>
+</div>
+
+<div class="section">
+<h2>Net Income</h2>
+<div class="total">$<span id="netPay">0.00</span></div>
+</div>
+
+<div class="footer">
+Educational estimator only. Not tax advice.<br><br>
+<strong>Make Live Fire Great Again!</strong><br><br>
+<img src="trump-dance.gif" style="height:2in;">
+</div>
+
+</div>
+
+<script>
+function n(id){ return parseFloat(document.getElementById(id).value) || 0; }
+
+function calcFederalTax(income, status){
+  let tax = 0;
+  const brackets = status === "married" ? [
+    [23200,0.10],[94300,0.12],[201050,0.22],[383900,0.24]
+  ] : [
+    [11600,0.10],[47150,0.12],[100525,0.22],[191950,0.24]
+  ];
+  let last = 0;
+  for(const [cap,rate] of brackets){
+    if(income > cap){
+      tax += (cap-last)*rate;
+      last = cap;
+    } else {
+      tax += (income-last)*rate;
+      return tax;
+    }
+  }
+  return tax;
+}
+
+function calculate(){
+  const gross = n("basePay")+n("overtimePay")+n("flsaPay")+n("spouseIncome");
+  const pretax = n("ret401a")+n("ret457")+n("fppa")+n("health")+n("vision")+n("dental")+n("life")+n("ltd")+n("std");
+
+  const filing = document.getElementById("filingStatus").value;
+  const standardDeduction = filing==="married" ? 32200 : 16100;
+
+  const fedTaxable = Math.max(0, gross-pretax-standardDeduction);
+  let fedTax = calcFederalTax(fedTaxable, filing);
+  fedTax = Math.max(0, fedTax - n("fedDependents")*2000);
+
+  const coTaxable = Math.max(0, fedTaxable - n("uniforms") - n("laundry") - n("cell"));
+  let coTax = coTaxable * 0.0425;
+  coTax = Math.max(0, coTax - n("coDependents")*500);
+
+  const medicare = gross * 0.0145;
+  const postTax = n("union")+n("loan");
+  const net = gross - pretax - fedTax - coTax - medicare - postTax;
+
+  document.getElementById("grossPay").textContent = gross.toFixed(2);
+  document.getElementById("pretaxTotal").textContent = pretax.toFixed(2);
+  document.getElementById("fedTax").textContent = fedTax.toFixed(2);
+  document.getElementById("stateTax").textContent = coTax.toFixed(2);
+  document.getElementById("medicare").textContent = medicare.toFixed(2);
+  document.getElementById("netPay").textContent = net.toFixed(2);
+}
+
+document.querySelectorAll("input,select").forEach(e=>e.addEventListener("input",calculate));
+calculate(); // <-- critical fix
+</script>
+
+</body>
+</html>
